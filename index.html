@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Street Racing 3D Online</title>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #1a1a1a;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #ui-container {
+            position: absolute;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 2.5rem;
+            border-radius: 15px;
+            box-shadow: 0 0 50px rgba(255, 80, 0, 0.4), inset 0 0 2px rgba(255, 255, 255, 0.1);
+            border: 1px solid #ff4400;
+            backdrop-filter: blur(5px);
+            text-align: center;
+        }
+
+        h1 {
+            margin-top: 0;
+            text-transform: uppercase;
+            font-style: italic;
+            letter-spacing: 3px;
+            color: #fff;
+            text-shadow: 0 0 10px #ff4400;
+        }
+
+        input, select {
+            padding: 12px;
+            border-radius: 5px;
+            border: 1px solid #444;
+            background: #111;
+            color: white;
+            font-size: 16px;
+            margin-bottom: 15px;
+            width: 220px;
+            text-align: center;
+            outline: none;
+        }
+
+        select {
+            cursor: pointer;
+            appearance: none; /* Estilo nativo oculto para mejor diseño */
+            background-image: linear-gradient(45deg, transparent 50%, #ff4400 50%),
+                              linear-gradient(135deg, #ff4400 50%, transparent 50%);
+            background-position: calc(100% - 20px) calc(1em + 2px),
+                                 calc(100% - 15px) calc(1em + 2px);
+            background-size: 5px 5px,
+                             5px 5px;
+            background-repeat: no-repeat;
+        }
+
+        input:focus, select:focus {
+            border-color: #ff4400;
+            box-shadow: 0 0 10px rgba(255, 68, 0, 0.5);
+        }
+
+        button {
+            padding: 12px 25px;
+            border-radius: 5px;
+            border: none;
+            background: linear-gradient(45deg, #ff4400, #ffcc00);
+            color: black;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: transform 0.1s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(255, 100, 0, 0.6);
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+            display: none; /* Se muestra al iniciar */
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 95%;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 0 #000;
+            z-index: 5;
+            display: none;
+            pointer-events: none;
+        }
+
+        .hud-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        #timer-display {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            font-size: 32px;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 15px;
+            border-radius: 5px;
+            border: 1px solid #fff;
+        }
+
+        #status {
+            margin-top: 20px;
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+        
+        .waiting-spinner {
+            font-size: 30px; 
+            margin-top: 10px; 
+            animation: spin 1s infinite linear;
+            display: inline-block;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="ui-container">
+        <h1>RACE 3D ONLINE</h1>
+        <div id="login-screen">
+            <input type="text" id="username" placeholder="NOMBRE PILOTO" maxlength="12">
+            <br>
+            <select id="car-select">
+                <option value="belen">👠 Belén</option>
+                <option value="chatter">🐉 Chatter</option>
+                <option value="coco">🇦🇷 Coco</option>
+                <option value="manu">🕶️ Manu</option>
+                <option value="monta">🚬 Monta</option>
+                <option value="urtza">🧥 Urtza</option>
+            </select>
+            <br>
+            <button id="btn-search">BUSCAR RIVAL</button>
+        </div>
+        <div id="lobby-screen" style="display:none;">
+            <p>Conectando a satélite...</p>
+            <div class="waiting-spinner">🛞</div>
+        </div>
+        <div id="status"></div>
+    </div>
+
+    <div id="hud">
+        <div id="timer-display">00:00.00</div>
+        <div class="hud-row">
+            <div id="p1-info" style="color: cyan;">P1: 0 km/h</div>
+            <div id="p2-info" style="color: orange;">P2: 0 km/h</div>
+        </div>
+    </div>
+
+    <div id="game-container"></div>
+
+    <script type="module" src="racing_game.js"></script>
+
+</body>
+</html>
