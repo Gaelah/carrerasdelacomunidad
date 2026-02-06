@@ -48,12 +48,12 @@ const timerDisplay = document.getElementById('timer-display');
 // Identidad y Red
 let myId = 'racer_' + Math.random().toString(36).substr(2, 9);
 let myName = "Anon";
-let mySkin = "manu"; // Selección por defecto
+let mySkin = "manu"; 
 let currentRoomId = null;
 let playerRole = null; 
 let roomRef = null;
 let playerQueueRef = ref(db, 'queue_racing');
-let myQueueRef = null; // Referencia para poder borrarme luego
+let myQueueRef = null;
 
 // Variables Three.js
 let scene, camera, renderer;
@@ -69,6 +69,7 @@ const TOTAL_LAPS = 3;
 
 // Estado del juego
 let gameActive = false;
+let currentTrackIndex = 0; // NUEVO: Rastreador de posición física independiente
 
 // Estado Local
 let myCarState = {
@@ -95,7 +96,7 @@ let rivalCarState = {
 };
 
 // Configuración de Coche
-const MAX_SPEED = 3.2; // Un poco más rápido para el circuito grande
+const MAX_SPEED = 3.2; 
 const ACCELERATION = 0.06;
 const FRICTION = 0.98;
 const TURN_SPEED = 0.045;
@@ -112,7 +113,7 @@ btnSearch.addEventListener('click', () => {
         return;
     }
     myName = name;
-    mySkin = selectCar.value; // Guardar selección
+    mySkin = selectCar.value; 
     joinMatchmaking();
 });
 
@@ -126,7 +127,7 @@ window.addEventListener('keyup', (e) => {
     if (keys.hasOwnProperty(k)) keys[k] = false;
 });
 
-// --- 4. SISTEMA DE MATCHMAKING (CORREGIDO) ---
+// --- 4. SISTEMA DE MATCHMAKING ---
 
 async function joinMatchmaking() {
     loginScreen.style.display = 'none';
@@ -141,7 +142,7 @@ async function joinMatchmaking() {
     await set(myQueueRef, {
         id: myId,
         name: myName,
-        skin: mySkin, // Enviamos el skin elegido
+        skin: mySkin, 
         joinedAt: Date.now()
     });
 
@@ -163,20 +164,15 @@ async function joinMatchmaking() {
         const player1 = queueList[0];
         const player2 = queueList[1];
 
-        // Solo actuamos si somos uno de los dos primeros
         if (myQueueKey === player1.key) {
-            // Soy el HOST potencial
             if (!currentRoomId) { 
-                // IMPORTANTE: Desconectar listener para no disparar lógica doble
                 off(playerQueueRef); 
                 playerRole = 'host';
                 statusDiv.innerText = "Creando circuito...";
                 createRoom(player1, player2);
             }
         } else if (myQueueKey === player2.key) {
-            // Soy el CLIENTE potencial
             if (!currentRoomId) {
-                // IMPORTANTE: Desconectar listener
                 off(playerQueueRef); 
                 playerRole = 'client';
                 statusDiv.innerText = "Sincronizando motores...";
@@ -191,21 +187,19 @@ async function createRoom(p1Data, p2Data) {
     const roomId = `${p1Data.id}_${p2Data.id}`;
     currentRoomId = roomId;
     roomRef = ref(db, `rooms_racing/${roomId}`);
-
-    // NOTA: NO borramos de la cola todavía para evitar que el cliente desaparezca antes de conectar
     
     const initialGameState = {
         players: {
             host: { 
                 id: p1Data.id, 
                 name: p1Data.name, 
-                skin: p1Data.skin, // Guardamos skin
+                skin: p1Data.skin, 
                 x: 0, z: 0, rotation: 0, lap: 1, finished: false 
             },
             client: { 
                 id: p2Data.id, 
                 name: p2Data.name, 
-                skin: p2Data.skin, // Guardamos skin
+                skin: p2Data.skin, 
                 x: 0, z: 0, rotation: 0, lap: 1, finished: false 
             }
         },
@@ -216,11 +210,8 @@ async function createRoom(p1Data, p2Data) {
     onDisconnect(roomRef).remove();
     await set(roomRef, initialGameState);
     
-    // Iniciar
     setTimeout(() => {
         update(roomRef, { startTime: Date.now() + 3000 });
-        // Ahora que la sala está creada y con datos, iniciamos.
-        // Pasamos los datos iniciales para saber las skins
         startGameSetup(initialGameState);
     }, 500);
 }
@@ -229,13 +220,11 @@ function waitForRoom(roomId, p1Data, p2Data) {
     currentRoomId = roomId;
     roomRef = ref(db, `rooms_racing/${roomId}`);
     
-    // Esperar a que la sala exista
     const unsub = onValue(roomRef, (snapshot) => {
         if (snapshot.exists()) {
             const data = snapshot.val();
-            // Verificamos que los datos de jugadores estén listos
             if (data.players && data.players.host && data.players.client) {
-                unsub(); // Dejar de escuchar la creación
+                unsub(); 
                 onDisconnect(roomRef).remove();
                 startGameSetup(data);
             }
@@ -246,7 +235,6 @@ function waitForRoom(roomId, p1Data, p2Data) {
 // --- 5. INICIALIZACIÓN DEL JUEGO 3D ---
 
 function startGameSetup(roomData) {
-    // AQUI es seguro borrarse de la cola, porque ya estamos conectados a la sala
     if (myQueueRef) {
         remove(myQueueRef);
     }
@@ -255,8 +243,6 @@ function startGameSetup(roomData) {
     gameContainer.style.display = 'block';
     hud.style.display = 'block';
     
-    // Extraer skins de los datos de la sala
-    // Si no hay skin, por defecto manu y chatter
     const hostSkin = roomData.players.host.skin || 'manu';
     const clientSkin = roomData.players.client.skin || 'chatter';
 
@@ -271,7 +257,7 @@ function startGameSetup(roomData) {
 function init3D(hostSkin, clientSkin) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87CEEB); 
-    scene.fog = new THREE.Fog(0x87CEEB, 40, 600); // Niebla más lejana para circuito grande
+    scene.fog = new THREE.Fog(0x87CEEB, 40, 600); 
 
     camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
     camera.position.set(0, 10, -10);
@@ -292,11 +278,11 @@ function init3D(hostSkin, clientSkin) {
     dirLight.shadow.camera.right = 500;
     dirLight.shadow.camera.top = 500;
     dirLight.shadow.camera.bottom = -500;
-    dirLight.shadow.mapSize.width = 4096; // Más calidad de sombra
+    dirLight.shadow.mapSize.width = 4096;
     dirLight.shadow.mapSize.height = 4096;
     scene.add(dirLight);
 
-    // Suelo infinito
+    // Suelo
     const planeGeometry = new THREE.PlaneGeometry(3000, 3000);
     const planeMaterial = new THREE.MeshStandardMaterial({ color: 0x2b4a2c, roughness: 1 });
     ground = new THREE.Mesh(planeGeometry, planeMaterial);
@@ -308,7 +294,8 @@ function init3D(hostSkin, clientSkin) {
     const trackData = setupTrack(scene);
     trackCurve = trackData.curve;
     trackPoints = trackData.pathPoints;
-    createEnvironment(scene);
+    
+    createEnvironment(scene, trackPoints);
 
     raceSystem = new RaceSystem(TOTAL_LAPS, trackData.checkpoints);
 
@@ -317,7 +304,9 @@ function init3D(hostSkin, clientSkin) {
     const startZ = trackData.startPosition.z;
     const startRot = trackData.startPosition.rotation;
     
-    // Separación horizontal para la salida basada en el nuevo ancho
+    // Inicializamos el rastreador de segmento en el inicio (índice 0)
+    currentTrackIndex = 0; 
+
     const offsetX = Math.cos(startRot) * 10; 
     const offsetZ = Math.sin(startRot) * 10;
 
@@ -342,7 +331,6 @@ function init3D(hostSkin, clientSkin) {
     // Texturas
     textureLoader = new THREE.TextureLoader();
     
-    // --- MAPEO DE NUEVOS PERSONAJES ---
     const skinMap = {
         'belen': 'belen.png',
         'chatter': 'chatter.png',
@@ -355,16 +343,11 @@ function init3D(hostSkin, clientSkin) {
     const myTextureFile = (playerRole === 'host') ? skinMap[hostSkin] : skinMap[clientSkin];
     const rivalTextureFile = (playerRole === 'host') ? skinMap[clientSkin] : skinMap[hostSkin];
 
-    // Carga de texturas con fallback por seguridad
     const myTex = textureLoader.load(myTextureFile || 'manu.png');
     const rivalTex = textureLoader.load(rivalTextureFile || 'chatter.png');
 
-    // Colores base (solo para el cubo físico debajo del sprite, por si acaso)
-    const myColor = 0xffffff;
-    const rivalColor = 0xcccccc;
-
-    myCarMesh = createCarMesh(myColor, myTex); 
-    rivalCarMesh = createCarMesh(rivalColor, rivalTex); 
+    myCarMesh = createCarMesh(0xffffff, myTex); 
+    rivalCarMesh = createCarMesh(0xcccccc, rivalTex); 
 
     scene.add(myCarMesh);
     scene.add(rivalCarMesh);
@@ -375,20 +358,25 @@ function init3D(hostSkin, clientSkin) {
 
 function createCarMesh(color, spriteTexture) {
     const group = new THREE.Group();
-    // Cuerpo físico (invisible o base)
+    // Cuerpo físico transparente
     const geometry = new THREE.BoxGeometry(2, 1, 4);
-    const material = new THREE.MeshStandardMaterial({ color: 0x333333, transparent: true, opacity: 0.5 });
+    const material = new THREE.MeshStandardMaterial({ color: 0x333333, transparent: true, opacity: 0 }); 
     const carBody = new THREE.Mesh(geometry, material);
     carBody.position.y = 0.5;
-    carBody.castShadow = true;
     group.add(carBody);
     
-    // Sprite visual (Personaje)
+    // Sombra falsa
+    const shadowGeo = new THREE.CylinderGeometry(1.5, 1.5, 0.1, 32);
+    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0.6, transparent: true });
+    const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+    shadow.position.y = 0.1;
+    group.add(shadow);
+
+    // Sprite visual
     const spriteMat = new THREE.MeshBasicMaterial({ map: spriteTexture, transparent: true, side: THREE.DoubleSide, alphaTest: 0.5 });
-    // Ajustamos la proporción para que no se vean estirados los personajes (verticales)
     const spriteGeo = new THREE.PlaneGeometry(4, 6); 
     const spriteMesh = new THREE.Mesh(spriteGeo, spriteMat);
-    spriteMesh.position.set(0, 3.5, 0); // Elevado para que los pies toquen el suelo imaginario
+    spriteMesh.position.set(0, 3.5, 0); 
     group.add(spriteMesh);
     
     return group;
@@ -448,60 +436,121 @@ function updatePhysics() {
     myCarState.z += myCarState.velocity.z;
 }
 
+// --- COLISIONES CORREGIDAS PARA COINCIDIR EXACTAMENTE CON EL CIRCUITO VISUAL ---
 function checkTrackLimits() {
-    if (!trackCurve || !trackPoints) return;
+    if (!trackPoints || trackPoints.length < 2) return;
+    
     const carPos = new THREE.Vector3(myCarState.x, 0, myCarState.z);
-    let closestDist = 99999; // Aumentado para el mapa grande
-    let closestPoint = null;
+    const len = trackPoints.length;
 
-    // Aumentamos el rango de búsqueda porque el array de puntos es mucho más grande (1200 puntos)
-    const range = 50; 
-    
-    // Normalizamos el índice respecto a la nueva longitud de arrays
-    const ratio = trackPoints.length / raceSystem.checkpoints.length;
-    const centerIndex = Math.floor(raceSystem.nextCheckpointIndex * ratio);
-    
-    const startIndex = Math.max(0, centerIndex - range);
-    const endIndex = Math.min(trackPoints.length, centerIndex + range);
+    // 1. Búsqueda Local Optimizada:
+    // En lugar de usar la lógica de carrera, buscamos geométricamente cerca de donde estábamos antes.
+    // Esto asegura que si derrapas, el juego sabe que pared tienes al lado, no la de 3 curvas más adelante.
+    const searchRange = 150; // Buscamos 150 puntos adelante y atrás
+    let closestDistSq = Infinity;
+    let bestSegmentIndex = -1;
 
-    for (let i = startIndex; i < endIndex; i++) {
-        const p = trackPoints[i];
-        const d = (p.x - carPos.x)**2 + (p.z - carPos.z)**2;
-        if (d < closestDist) { closestDist = d; closestPoint = p; }
-    }
-    
-    // Fallback búsqueda global si nos perdemos (útil en mapa grande)
-    if (!closestPoint) {
-        // Búsqueda saltando índices para rendimiento
-        for (let i = 0; i < trackPoints.length; i += 10) {
-             const p = trackPoints[i];
-             const d = (p.x - carPos.x)**2 + (p.z - carPos.z)**2;
-             if (d < closestDist) { closestDist = d; closestPoint = p; }
+    for (let i = -searchRange; i <= searchRange; i++) {
+        // Manejo circular de índices
+        let idx = currentTrackIndex + i;
+        while (idx < 0) idx += len;
+        while (idx >= len) idx -= len;
+        
+        // Segmento P1 -> P2
+        let nextIdx = idx + 1;
+        if (nextIdx >= len) nextIdx = 0;
+
+        const p1 = trackPoints[idx];
+        const p2 = trackPoints[nextIdx];
+
+        // Calcular punto más cercano en este segmento de línea
+        const vX = p2.x - p1.x;
+        const vZ = p2.z - p1.z;
+        const wX = carPos.x - p1.x;
+        const wZ = carPos.z - p1.z;
+
+        const c1 = wX * vX + wZ * vZ; // Producto punto
+        const c2 = vX * vX + vZ * vZ; // Longitud cuadrada del segmento
+
+        let b = 0;
+        if (c2 > 0) b = c1 / c2;
+        b = Math.max(0, Math.min(1, b)); // Clampear al segmento
+
+        // Punto proyectado
+        const pX = p1.x + b * vX;
+        const pZ = p1.z + b * vZ;
+
+        const distSq = (carPos.x - pX)**2 + (carPos.z - pZ)**2;
+
+        if (distSq < closestDistSq) {
+            closestDistSq = distSq;
+            bestSegmentIndex = idx;
         }
     }
-    
-    if (closestPoint) {
-        const realDist = Math.sqrt(closestDist);
-        const limit = (TRACK_WIDTH / 2) - 2; // Margen interno
 
-        if (realDist > limit) {
-            const normalX = (carPos.x - closestPoint.x) / realDist;
-            const normalZ = (carPos.z - closestPoint.z) / realDist;
-            const overlap = realDist - limit;
+    // Actualizamos el índice actual para la siguiente frame
+    if (bestSegmentIndex !== -1) {
+        currentTrackIndex = bestSegmentIndex;
+    }
+
+    // 2. Comprobar colisión contra el radio del tubo
+    // TRACK_WIDTH es 55, el radio es 27.5.
+    // Restamos 2.0 unidades como "radio del coche" para que no se vea que atraviesa la pared.
+    const tubeRadius = (TRACK_WIDTH / 2) - 2.0; 
+    const currentDist = Math.sqrt(closestDistSq);
+
+    if (currentDist > tubeRadius) {
+        // --- COLISIÓN DETECTADA ---
+        
+        // Recalcular el punto exacto en la línea central del mejor segmento
+        let idx = currentTrackIndex;
+        let nextIdx = idx + 1;
+        if (nextIdx >= len) nextIdx = 0;
+        
+        const p1 = trackPoints[idx];
+        const p2 = trackPoints[nextIdx];
+        
+        const vX = p2.x - p1.x;
+        const vZ = p2.z - p1.z;
+        const wX = carPos.x - p1.x;
+        const wZ = carPos.z - p1.z;
+        const c1 = wX * vX + wZ * vZ;
+        const c2 = vX * vX + vZ * vZ;
+        let b = Math.max(0, Math.min(1, c1 / c2));
+        
+        const centerX = p1.x + b * vX;
+        const centerZ = p1.z + b * vZ;
+
+        // Vector Normal (del centro de la pista hacia el coche)
+        // Usamos esto para empujar el coche hacia adentro
+        let normalX = carPos.x - centerX;
+        let normalZ = carPos.z - centerZ;
+        
+        // Normalizar
+        const length = Math.sqrt(normalX*normalX + normalZ*normalZ);
+        if (length > 0) {
+            normalX /= length;
+            normalZ /= length;
+        }
+
+        // Empujar coche dentro de la pista (Corrección de Posición)
+        const overlap = currentDist - tubeRadius;
+        myCarState.x -= normalX * overlap;
+        myCarState.z -= normalZ * overlap;
+
+        // Rebote (Corrección de Velocidad)
+        const dot = myCarState.velocity.x * normalX + myCarState.velocity.z * normalZ;
+        
+        // Solo rebotar si nos estamos moviendo hacia la pared
+        if (dot > 0) {
+            // Reflejar vector de velocidad
+            myCarState.velocity.x -= 1.3 * dot * normalX; // 1.3 = un poco de rebote extra
+            myCarState.velocity.z -= 1.3 * dot * normalZ;
             
-            // Corrección de posición
-            myCarState.x -= normalX * overlap;
-            myCarState.z -= normalZ * overlap;
-            
-            // Rebote / Fricción contra muro invisible
-            const dot = myCarState.velocity.x * normalX + myCarState.velocity.z * normalZ;
-            if (dot > 0) {
-                myCarState.velocity.x -= 1.5 * dot * normalX; 
-                myCarState.velocity.z -= 1.5 * dot * normalZ;
-                // Pérdida de velocidad por choque
-                myCarState.velocity.x *= 0.5;
-                myCarState.velocity.z *= 0.5;
-            }
+            // Perder velocidad por el choque (Fricción de muro)
+            myCarState.velocity.x *= 0.5;
+            myCarState.velocity.z *= 0.5;
+            myCarState.speed *= 0.5; 
         }
     }
 }
@@ -525,12 +574,12 @@ function updateVisuals() {
         rivalCarMesh.position.z += (rivalCarState.z - rivalCarMesh.position.z) * 0.2;
         rivalCarMesh.rotation.y = rivalCarState.rotation;
     }
-    const relativeCameraOffset = new THREE.Vector3(0, 12, -18); // Cámara más alta y lejos
+    const relativeCameraOffset = new THREE.Vector3(0, 15, -22); 
     const cameraOffset = relativeCameraOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), myCarState.rotation);
-    const lookAheadFactor = myCarState.speed * 8; // Mira más adelante
+    const lookAheadFactor = myCarState.speed * 10; 
     const targetPos = new THREE.Vector3(
         myCarState.x + cameraOffset.x,
-        12, 
+        15, 
         myCarState.z + cameraOffset.z
     );
     camera.position.lerp(targetPos, 0.1);
